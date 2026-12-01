@@ -161,12 +161,6 @@
     spacing: 2px;
 }
 
-/* separador fininho entre seções */
-.ilha-claude.separated {
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    padding-top: 8px;
-}
-
 .ilha-claude-row {
     padding: 6px 8px;
     border-radius: 12px;
@@ -392,4 +386,134 @@
 .ilha-limit-reset {
     font-size: 8.5pt;
     color: rgba(255, 255, 255, 0.4);
+}
+
+/* ── Bateria (no cabeçalho do relógio) ─────────────────────────────────── */
+
+.ilha-battery {
+    spacing: 4px;
+    padding-top: 2px;
+}
+
+.ilha-battery-icon {
+    icon-size: 14px;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.ilha-battery-label {
+    font-size: 9.5pt;
+    font-feature-settings: "tnum";
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.ilha-clock.compact .ilha-battery {
+    padding-top: 0;
+}
+
+.ilha-battery.low .ilha-battery-icon,
+.ilha-battery.low .ilha-battery-label {
+    color: #ff453a;
+}
+
+/* ── Notificações ──────────────────────────────────────────────────────── */
+
+.ilha-notifications {
+    padding-bottom: 14px;
+    spacing: 2px;
+}
+
+.ilha-notifications.separated,
+.ilha-claude.separated {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 8px;
+}
+
+.ilha-notification-row {
+    padding: 8px;
+    border-radius: 12px;
+}
+
+.ilha-notification-row:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.ilha-notification-box {
+    spacing: 12px;
+}
+
+.ilha-notification-icon {
+    border-radius: 8px;
+}
+
+.ilha-notification-header {
+    spacing: 6px;
+}
+
+.ilha-notification-app {
+    font-size: 8.5pt;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.ilha-notification-time {
+    font-size: 8.5pt;
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.ilha-notification-close {
+    padding: 3px;
+    border-radius: 99px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.ilha-notification-close:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+.ilha-notification-title {
+    font-size: 10pt;
+    font-weight: 700;
+}
+
+.ilha-notification-body {
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.ilha-notification-actions {
+    spacing: 6px;
+    padding-top: 6px;
+}
+
+.ilha-notification-action {
+    font-size: 9pt;
+    padding: 4px 10px;
+    border-radius: 99px;
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.ilha-notification-action:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+.ilha-notifications-more {
+    font-size: 8.5pt;
+    color: rgba(255, 255, 255, 0.4);
+    padding: 2px 8px 0;
+}
+
+.ilha-compact-notification {
+    spacing: 8px;
+}
+
+.ilha-compact-notification-title {
+    font-size: 9.5pt;
+    font-weight: 700;
+    max-width: 110px;
+}
+
+.ilha-compact-notification-body {
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.6);
 }

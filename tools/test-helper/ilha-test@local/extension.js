@@ -6,28 +6,73 @@
 //
 // Expõe no barramento ISOLADO da aninhada:
 //   Expand()          → abre a Ilha
+//   Collapse()        → volta ao estado base (compacta/recolhida)
 //   Click(s kind)     → emite 'clicked' no botão allow|always|deny do cartão;
 //                       devolve false se o botão não estava ativo (trava anti-clique)
 //   State() → s       → JSON com o que o cartão mostra e quantos pedidos há
+//   Notif() → s       → JSON: lista de notificações da Ilha, aviso da pílula,
+//                       banner do GNOME na tela, override instalado, bateria
+//   NotifClick(s what, i, j) → clica na linha i ('row'), na ação j ('action')
+//                       ou no × ('close'); false se não estava visível
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 const XML = `<node><interface name="local.IlhaTest">
   <method name="Expand"/>
+  <method name="Collapse"/>
   <method name="Click"><arg type="s" direction="in"/><arg type="b" direction="out"/></method>
   <method name="State"><arg type="s" direction="out"/></method>
+  <method name="Notif"><arg type="s" direction="out"/></method>
+  <method name="NotifClick">
+    <arg type="s" direction="in"/><arg type="i" direction="in"/><arg type="i" direction="in"/>
+    <arg type="b" direction="out"/>
+  </method>
 </interface></node>`;
 
 export default class IlhaTest extends Extension {
     enable() {
         const ilha = () => Main.extensionManager.lookup('ilha@leonardodamascenodev')?.stateObj;
         const card = () => ilha()?._island?._claudeWidget?._card;
+        const tray = Main.messageTray;
         this._dbus = Gio.DBusExportedObject.wrapJSObject(XML, {
+            Notif: () => {
+                const island = ilha()?._island;
+                const rows = island?._notificationsWidget?._rows ?? [];
+                const toast = island?._compactView?._toast;
+                return JSON.stringify({
+                    list: (ilha()?._notifications?.notifications ?? []).map(n => ({
+                        title: n.title, app: n.source?.title, urgency: n.urgency,
+                        actions: n.actions.map(a => a.label),
+                    })),
+                    rows: rows.map(r => ({title: r._title.text, body: r._body.text,
+                        actions: r._actionButtons.map(b => b.label)})),
+                    more: island?._notificationsWidget?._more.visible
+                        ? island._notificationsWidget._more.text : null,
+                    toast: ilha()?._notifications?.toast?.title ?? null,
+                    compactToast: toast?.visible ? toast._title.text : null,
+                    banner: tray._notification?.title ?? null,
+                    injected: tray._updateState !== MessageTray.MessageTray.prototype._updateState,
+                    battery: island?._clock?._battery.visible ? island._clock._batteryLabel.text : null,
+                });
+            },
+            NotifClick: (what, i, j) => {
+                // O mouse real passando pela janela da aninhada pode recolher a
+                // Ilha: garante expandida (mapeia as linhas na hora).
+                ilha()?._island?._setState('expanded');
+                const row = ilha()?._island?._notificationsWidget?._rows[i];
+                const target = {row, close: row?._close, action: row?._actionButtons[j]}[what];
+                if (!target?.mapped || !target.reactive)
+                    return false;
+                target.emit('clicked', 1);
+                return true;
+            },
             Expand: () => ilha()._island._setState('expanded'),
+            Collapse: () => ilha()._island._setState(ilha()._island._baseState()),
             Click: kind => {
                 const button = card()?.[{allow: '_allow', always: '_alwaysButton', deny: '_deny'}[kind]];
                 if (!button?.reactive || !button.visible || !button.mapped)

@@ -33,5 +33,17 @@ export default class IlhaPreferences extends ExtensionPreferences {
         settings.bind('claude-approve-in-island', approve, 'active',
             Gio.SettingsBindFlags.DEFAULT);
         claude.add(approve);
+
+        const notifications = new Adw.PreferencesGroup({title: 'Notificações'});
+        page.add(notifications);
+
+        const replace = new Adw.SwitchRow({
+            title: 'Mostrar na Ilha em vez do banner do GNOME',
+            subtitle: 'A notificação aparece por alguns segundos na pílula. ' +
+                'Notificações críticas continuam com o banner do GNOME também.',
+        });
+        settings.bind('notifications-replace-banners', replace, 'active',
+            Gio.SettingsBindFlags.DEFAULT);
+        notifications.add(replace);
     }
 }

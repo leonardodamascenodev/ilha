@@ -12,9 +12,23 @@ import {Island} from './island.js';
 import {MprisWatcher} from './services/mpris.js';
 import {ClaudeWatcher} from './services/claude.js';
 import {PermissionBroker} from './services/permissions.js';
+import {NotificationWatcher} from './services/notifications.js';
+import {BatteryWatcher} from './services/battery.js';
 
 export default class IlhaExtension extends Extension {
     enable() {
+        // A shell 46 não chama disable() quando o enable() lança erro: se algo
+        // quebrar no meio, desmontamos o que já subiu (inclusive o override dos
+        // banners do GNOME) antes de repassar o erro.
+        try {
+            this._enable();
+        } catch (e) {
+            this.disable();
+            throw e;
+        }
+    }
+
+    _enable() {
         this._clockMover = new ClockMover();
         this._clockMover.moveRight();
 
@@ -22,11 +36,16 @@ export default class IlhaExtension extends Extension {
         this._claude = new ClaudeWatcher();
         this._settings = this.getSettings();
         this._permissions = new PermissionBroker({claude: this._claude, settings: this._settings});
+        this._battery = new BatteryWatcher();
+        // Por último entre os serviços: passa a interceptar os banners do GNOME.
+        this._notifications = new NotificationWatcher({settings: this._settings});
 
         this._island = new Island({
             mpris: this._mpris,
             claude: this._claude,
             permissions: this._permissions,
+            notifications: this._notifications,
+            battery: this._battery,
         });
         Main.layoutManager.addTopChrome(this._island, {
             affectsInputRegion: true,
@@ -42,6 +61,10 @@ export default class IlhaExtension extends Extension {
     }
 
     disable() {
+        // Primeiro devolve os banners ao GNOME (restaura o MessageTray).
+        this._notifications?.destroy();
+        this._notifications = null;
+
         // destroy() já tira a Ilha do LayoutManager (ele escuta 'destroy').
         this._island?.destroy();
         this._island = null;
@@ -53,6 +76,8 @@ export default class IlhaExtension extends Extension {
         // e tira o objeto/nome do D-Bus.
         this._permissions?.destroy();
         this._permissions = null;
+        this._battery?.destroy();
+        this._battery = null;
         this._settings = null;
         this._claude?.destroy();
         this._claude = null;

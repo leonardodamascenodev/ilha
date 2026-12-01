@@ -18,18 +18,22 @@ ilha@leonardodamascenodev/   ← o que vai pro zip; symlink em ~/.local/share/gn
   extension.js      enable()/disable(): monta e desmonta tudo
   island.js         ator principal (estados collapsed/compact/expanded, animações, hover)
   clockMover.js     move o relógio (dateMenu) do centro p/ a direita e devolve no disable
-  prefs.js          preferências (Adw); por enquanto só "responder permissões na Ilha"
+  prefs.js          preferências (Adw); por enquanto: responder permissões na Ilha,
+                    notificações no lugar do banner do GNOME
   schemas/          GSettings org.gnome.shell.extensions.ilha
   widgets/          UI: clock.js, media.js (MediaWidget + MediaCompact), waveform.js,
                     claude.js (ClaudeIndicator/Widget/Compact + limites), compact.js
-                    (CompactView), permission.js (PermissionCard), activity.js (textos pt-BR)
+                    (CompactView), permission.js (PermissionCard), activity.js (textos pt-BR),
+                    notifications.js (NotificationsWidget + NotificationCompact)
   services/         fontes de dados: mpris.js (MprisWatcher/MprisPlayer), claude.js
-                    (ClaudeWatcher), permissions.js (PermissionBroker, D-Bus);
-                    notificações e bateria na etapa 4
+                    (ClaudeWatcher), permissions.js (PermissionBroker, D-Bus),
+                    notifications.js (NotificationWatcher), battery.js (BatteryWatcher)
   stylesheet.css
 tools/              testes na shell aninhada, captura de tela, fake-player.py (MPRIS falso),
                     fake-claude.sh (simula eventos do Claude Code pelo hook real),
-                    nested-permission-test.sh + test-helper/ilha-test@local (só teste)
+                    nested-lib.sh (base isolada dos testes de ponta a ponta),
+                    nested-permission-test.sh, nested-notification-test.sh,
+                    test-helper/ilha-test@local (só teste)
 hooks/ilha-hook.sh        chamado pelos hooks do Claude Code (~/.claude/settings.json)
 hooks/ilha-statusline.sh  statusline do Claude Code; grava os limites do plano
 docs/screenshots/   imagens do README (geradas por `make screenshots`)
@@ -41,7 +45,9 @@ docs/screenshots/   imagens do README (geradas por `make screenshots`)
 - `make smoke` — sobe shell aninhada, liga/desliga/religa a Ilha e lista erros dela
 - `make permission-test` — teste de ponta a ponta das permissões (aninhada isolada:
   XDG_DATA/CONFIG/CACHE_HOME temporários; ~50 asserções; deve terminar com 0 falhas)
-- `make screenshots` — fotografa recolhida/compacta/expandida/claude em docs/screenshots
+- `make notification-test` — idem para notificações e bateria (notify-send de verdade
+  no daemon da aninhada; ~40 asserções)
+- `make screenshots` — fotografa recolhida/compacta/expandida/claude/notifications em docs/screenshots
   (sobe o `tools/fake-player.py` para a música e usa XDG_CACHE_HOME temporário)
 - `tools/fake-player.py [--paused]` — player MPRIS falso (rodar dentro do
   dbus-run-session da aninhada; controlável via `gdbus call ... Player.PlayPause`)
@@ -186,9 +192,40 @@ Inspirado em parte por windows-dynamic-island (HeyyCzer, GPL-3.0; clone de estud
 - Testar a fundo: `make permission-test`. RemoteDesktop do Mutter não move o ponteiro
   na aninhada (backend X11) e não existe no `--headless`; por isso o ajudante de teste.
 
+## Notificações e bateria (etapa 4)
+- `NotificationWatcher` acompanha o MessageTray por sinais (source-added/removed;
+  notification-added/removed por fonte; notify::title/body/gicon/datetime,
+  action-added/removed, destroy por notificação). Lista = as mesmas do calendário,
+  mais novas primeiro; a Ilha mostra 3 e "+N no calendário".
+- **Banner substituído** (opção `notifications-replace-banners`, padrão ligada):
+  override de `Main.messageTray._updateState` via `InjectionManager`. Todo pedido de
+  banner (novo ou atualização com `acknowledged: false`) chama `this._updateState()`;
+  antes do original marcamos as NÃO críticas da fila como `acknowledged` (o que o
+  banner faria ao aparecer) + `playSound()` + aviso na pílula; o original descarta as
+  vistas. CRITICAL fica na fila: banner do GNOME E aviso na Ilha.
+  Por que não `bannerBlocked`: bloqueia as críticas também e o painel o reseta ao
+  fechar o calendário. Por que não `notification-added`: atualizações não passam
+  por ele, e o banner é pedido antes de qualquer handler nosso.
+- Segurança da sessão: exceção dentro do override → `_stopInterception()` na hora
+  (banners voltam); `destroy()` restaura antes de tudo; o `enable()` é envolvido em
+  try/catch que chama `disable()` (a shell 46 NÃO chama disable quando enable lança).
+- Sem banner, a Ilha faz o que ele faria: transitória é destruída (EXPIRED) quando o
+  aviso acaba; em tela cheia (Ilha escondida) o aviso espera sair da tela cheia.
+  Não Perturbe/urgência LOW: o MessageTray nem enfileira → sem aviso, só na lista.
+- Clique = `notification.activate()` (igual ao banner); ações = `action.activate()`
+  (a ação `default` não vira botão); × = `destroy(DISMISSED)`. Corpo com markup vira
+  texto puro. Horário relativo recalculado ao mapear (sem timer).
+- Compacta: attention do Claude > aviso de notificação > música > Claude.
+- Bateria: proxy assíncrono do UPower DisplayDevice no barramento de sistema; some
+  se não houver bateria; "Carregada" quando cheia; vermelho ≤ 20% descarregando.
+- Testes: na aninhada sem mouse o GNOME acha o usuário ausente e NÃO fecha banners
+  sozinho (feche pelo ×). O mouse real passando pela janela da aninhada muda o hover:
+  o `NotifClick` do ajudante garante a Ilha expandida antes de clicar.
+
 ## Fluxo de trabalho
 Etapas, um commit cada: 1 MVP ✅ · 2 Música ✅ · 3 Claude Code ✅ ·
-3.5 Claude Code avançado (permissões, atividade, limites) ✅ · 4 Notificações ·
+3.5 Claude Code avançado (permissões, atividade, limites) ✅ ·
+4 Notificações + bateria ✅ ·
 5 Preferências (GSettings + prefs.js Adw; inclui opção de mover o relógio) ·
 6 Polimento visual + README.
 Perguntar ao usuário antes de mexer em configurações do sistema.

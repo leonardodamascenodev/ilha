@@ -20,6 +20,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ClockWidget} from './widgets/clock.js';
 import {MediaWidget} from './widgets/media.js';
 import {ClaudeWidget} from './widgets/claude.js';
+import {NotificationsWidget} from './widgets/notifications.js';
 import {CompactView} from './widgets/compact.js';
 import {ClaudeState} from './services/claude.js';
 
@@ -46,7 +47,7 @@ const HOVER_OUT_DELAY = 400; // ms
 
 export const Island = GObject.registerClass(
 class IlhaIsland extends St.Widget {
-    _init({mpris, claude, permissions}) {
+    _init({mpris, claude, permissions, notifications, battery}) {
         super._init({
             name: 'ilha',
             style_class: 'ilha',
@@ -79,12 +80,14 @@ class IlhaIsland extends St.Widget {
             opacity: 0,
             visible: false,
         });
-        this._clock = new ClockWidget();
+        this._clock = new ClockWidget(battery);
         this._media = new MediaWidget(mpris);
         this._claudeWidget = new ClaudeWidget(claude, permissions);
         this._content.add_child(this._clock);
         this._content.add_child(this._media);
         this._content.add_child(this._claudeWidget);
+        this._notificationsWidget = new NotificationsWidget(notifications);
+        this._content.add_child(this._notificationsWidget);
         this._viewport.add_child(this._content);
 
         // Camada compacta
@@ -94,7 +97,7 @@ class IlhaIsland extends St.Widget {
             opacity: 0,
             visible: false,
         });
-        this._compactView = new CompactView({mpris, claude});
+        this._compactView = new CompactView({mpris, claude, notifications});
         this._compact.add_child(this._compactView);
         this._viewport.add_child(this._compact);
 
@@ -108,6 +111,14 @@ class IlhaIsland extends St.Widget {
         mpris.connectObject('changed', () => this._onActivityChanged(), this);
         // Pedido de permissão chegou/saiu: o cartão muda a altura do conteúdo.
         permissions.connectObject('changed', () => this._onActivityChanged(), this);
+        notifications.connectObject(
+            'changed', () => this._onActivityChanged(),
+            'toast-changed', () => {
+                this._onActivityChanged();
+                if (notifications.toast)
+                    this._pulse();
+            },
+            this);
         claude.connectObject('changed', (w, transition) => {
             this._onActivityChanged();
             if (transition === ClaudeState.ATTENTION || transition === ClaudeState.DONE)
@@ -195,11 +206,17 @@ class IlhaIsland extends St.Widget {
     }
 
     _onActivityChanged() {
-        this._clock.setCompact(this._media.visible || this._claudeWidget.visible);
-        if (this._media.visible)
-            this._claudeWidget.add_style_class_name('separated');
-        else
-            this._claudeWidget.remove_style_class_name('separated');
+        const sections = [this._media, this._claudeWidget, this._notificationsWidget];
+        this._clock.setCompact(sections.some(s => s.visible));
+        // Separador fininho antes de cada seção que vem depois de outra visível.
+        let above = false;
+        for (const s of sections) {
+            if (above && s.visible)
+                s.add_style_class_name('separated');
+            else
+                s.remove_style_class_name('separated');
+            above ||= s.visible;
+        }
 
         if (this._state === State.EXPANDED) {
             // Conteúdo pode ter mudado de altura (música apareceu/sumiu).

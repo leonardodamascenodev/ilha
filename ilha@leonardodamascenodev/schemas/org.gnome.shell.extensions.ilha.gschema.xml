@@ -7,5 +7,10 @@
       <summary>Responder permissões do Claude Code na Ilha</summary>
       <description>Mostra os pedidos de permissão do Claude Code na Ilha com os botões Permitir, Sempre e Negar. Desligado, a Ilha só avisa e a resposta fica no terminal.</description>
     </key>
+    <key name="notifications-replace-banners" type="b">
+      <default>true</default>
+      <summary>Mostrar notificações na Ilha em vez do banner do GNOME</summary>
+      <description>A notificação aparece por alguns segundos na pílula compacta e o banner do GNOME não é mostrado. Notificações críticas continuam mostrando o banner do GNOME também.</description>
+    </key>
   </schema>
 </schemalist>

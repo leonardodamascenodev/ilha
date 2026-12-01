@@ -21,6 +21,16 @@ make nested    # testa numa GNOME Shell aninhada
 
 Requer GNOME Shell 46.
 
+## Notificações
+
+![Ilha com as últimas notificações](docs/screenshots/notifications.png)
+
+- **Aviso na pílula:** uma notificação nova aparece por uns 5 s na pílula compacta, com um pulinho, no lugar do banner do GNOME. As **críticas**, como bateria acabando, continuam com o banner do GNOME também, para você não perder nada importante. O modo Não Perturbe é respeitado.
+- **Lista:** a Ilha expandida mostra as 3 últimas, as mesmas do calendário do GNOME. Clicar faz o mesmo que clicar no banner, ou seja, abre o app ou executa a ação padrão. Botões como "Responder" e "Marcar como lida" aparecem embaixo, e o × dispensa.
+- **Bateria:** fica no cabeçalho, ao lado da data, e é lida do UPower por sinais.
+
+Tudo é desfeito ao desativar a extensão: os banners do GNOME voltam ao normal. A substituição dos banners pode ser desligada nas preferências.
+
 ## Claude Code
 
 ![Ilha com um pedido de permissão do Claude Code](docs/screenshots/claude.png)
