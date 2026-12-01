@@ -9,13 +9,16 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ClockMover} from './clockMover.js';
 import {Island} from './island.js';
+import {MprisWatcher} from './services/mpris.js';
 
 export default class IlhaExtension extends Extension {
     enable() {
         this._clockMover = new ClockMover();
         this._clockMover.moveRight();
 
-        this._island = new Island();
+        this._mpris = new MprisWatcher();
+
+        this._island = new Island({mpris: this._mpris});
         Main.layoutManager.addTopChrome(this._island, {
             affectsInputRegion: true,
             trackFullscreen: true, // some quando um app está em tela cheia
@@ -23,14 +26,20 @@ export default class IlhaExtension extends Extension {
         this._island.snapToState();
 
         // Usado por tools/nested-screenshot.sh para fotografar a Ilha aberta.
-        if (GLib.getenv('ILHA_DEBUG_EXPAND'))
-            this._island.debugExpand(1500);
+        // ILHA_DEBUG_EXPAND=<ms> abre a Ilha sozinha depois desse atraso.
+        const debugDelay = Number(GLib.getenv('ILHA_DEBUG_EXPAND'));
+        if (debugDelay > 0)
+            this._island.debugExpand(debugDelay);
     }
 
     disable() {
         // destroy() já tira a Ilha do LayoutManager (ele escuta 'destroy').
         this._island?.destroy();
         this._island = null;
+
+        // Serviços depois da UI (os widgets escutam eles até o destroy).
+        this._mpris?.destroy();
+        this._mpris = null;
 
         this._clockMover?.restore();
         this._clockMover = null;

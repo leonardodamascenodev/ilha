@@ -29,3 +29,127 @@
     font-size: 11pt;
     color: rgba(255, 255, 255, 0.6);
 }
+
+/* ── Relógio compacto (cabeçalho quando há outras seções) ─────────────── */
+
+.ilha-clock.compact {
+    padding-top: 12px;
+    padding-bottom: 6px;
+    spacing: 8px;
+}
+
+.ilha-clock.compact .ilha-clock-time {
+    font-size: 10.5pt;
+    font-weight: 700;
+}
+
+.ilha-clock.compact .ilha-clock-date {
+    font-size: 10.5pt;
+}
+
+/* ── Música (expandida) ────────────────────────────────────────────────── */
+
+.ilha-media {
+    padding-bottom: 16px;
+    spacing: 10px;
+}
+
+.ilha-media-row {
+    spacing: 14px;
+}
+
+.ilha-media-cover-button {
+    border-radius: 12px;
+}
+
+.ilha-media-cover {
+    border-radius: 12px;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.ilha-media-info {
+    spacing: 2px;
+}
+
+.ilha-media-title {
+    font-size: 11.5pt;
+    font-weight: 700;
+}
+
+.ilha-media-artist {
+    font-size: 10pt;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.ilha-media-controls {
+    spacing: 4px;
+}
+
+.ilha-media-button {
+    padding: 6px;
+    border-radius: 99px;
+    color: #ffffff;
+}
+
+.ilha-media-button StIcon {
+    icon-size: 18px;
+}
+
+.ilha-media-button:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.ilha-media-button:active {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+.ilha-media-playpause StIcon {
+    icon-size: 24px;
+}
+
+.ilha-media-progress {
+    spacing: 10px;
+}
+
+.ilha-media-time {
+    font-size: 8.5pt;
+    font-feature-settings: "tnum";
+    color: rgba(255, 255, 255, 0.55);
+    min-width: 34px;
+}
+
+.ilha-progress-track {
+    height: 5px;
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.ilha-progress-fill {
+    border-radius: 99px;
+    background-color: #ffffff;
+}
+
+/* ── Compacta ──────────────────────────────────────────────────────────── */
+
+.ilha-compact {
+    padding: 0 14px;
+}
+
+.ilha-compact-media {
+    spacing: 8px;
+}
+
+.ilha-compact-cover {
+    border-radius: 5px;
+}
+
+.ilha-waveform {
+    spacing: 2px;
+}
+
+.ilha-waveform-bar {
+    width: 3px;
+    height: 14px;
+    border-radius: 2px;
+    background-color: #30d158;
+}

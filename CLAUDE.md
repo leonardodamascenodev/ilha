@@ -16,21 +16,25 @@ hover e mostra música (MPRIS), status do Claude Code, notificações, hora e ba
 ```
 ilha@leonardodamascenodev/   ← o que vai pro zip; symlink em ~/.local/share/gnome-shell/extensions/
   extension.js      enable()/disable(): monta e desmonta tudo
-  island.js         ator principal (estados collapsed/expanded, animações, hover)
+  island.js         ator principal (estados collapsed/compact/expanded, animações, hover)
   clockMover.js     move o relógio (dateMenu) do centro p/ a direita e devolve no disable
-  widgets/          pedaços de UI (clock.js, ...)
-  services/         fontes de dados (mpris, claude, notificações, bateria) — etapas 2–4
+  widgets/          UI: clock.js, media.js (MediaWidget + MediaCompact), waveform.js
+  services/         fontes de dados: mpris.js (MprisWatcher/MprisPlayer); claude,
+                    notificações, bateria nas etapas 3–4
   stylesheet.css
-tools/              testes na shell aninhada + captura de tela
+tools/              testes na shell aninhada, captura de tela, fake-player.py (MPRIS falso)
 hooks/              script chamado pelos hooks do Claude Code (etapa 3)
 docs/screenshots/   imagens do README (geradas por `make screenshots`)
 ```
 
 ## Comandos
 - `make link` — cria o symlink da extensão
-- `make check` — checa sintaxe dos .js (node --check)
+- `make check` — checa sintaxe dos .js (node --check; acha o node do nvm sozinho)
 - `make smoke` — sobe shell aninhada, liga/desliga/religa a Ilha e lista erros dela
-- `make screenshots` — fotografa recolhida/expandida em docs/screenshots
+- `make screenshots` — fotografa recolhida/compacta/expandida em docs/screenshots
+  (sobe o `tools/fake-player.py` para a música)
+- `tools/fake-player.py [--paused]` — player MPRIS falso (rodar dentro do
+  dbus-run-session da aninhada; controlável via `gdbus call ... Player.PlayPause`)
 - `make nested` — shell aninhada interativa (1600x900) pra testar com o mouse
 - `make logs` — `journalctl -f -o cat /usr/bin/gnome-shell`
 - `make zip` — pacote para o extensions.gnome.org
@@ -66,8 +70,31 @@ ativa na sessão principal no próximo login.
 - O conteúdo tem largura fixa (EXPANDED_WIDTH) dentro de um viewport com
   `clip_to_allocation`; a sombra fica na Ilha (que não recorta).
 - `trackFullscreen: true` esconde a Ilha com app em tela cheia.
-- `ILHA_DEBUG_EXPAND=1` no ambiente da shell faz a Ilha abrir sozinha 1,5 s após o
-  enable (só para `tools/nested-screenshot.sh`).
+- `ILHA_DEBUG_EXPAND=<ms>` no ambiente da shell faz a Ilha abrir sozinha esse tempo
+  após o enable (só para screenshots). Usa timer próprio — o timer do hover bloqueia
+  `_onActivityChanged`.
+- Estado base = `compact` se tiver atividade (música tocando; depois Claude Code),
+  senão `collapsed`. Hover → `expanded`; ao sair volta pro base (reavaliado quando o
+  timer dispara). Altura expandida = altura preferida do conteúdo (mín. 120);
+  `_targetHeight` evita re-animar a cada `changed` e atropelar a mola.
+
+## Música (MPRIS)
+- `MprisWatcher` acha players via `ListNames` + `NameOwnerChanged`; player ativo =
+  o que está tocando (o que começou por último) → senão o último ativo com faixa.
+- Proxies via `Gio.DBusProxy.makeProxyWrapper` com XML próprio + `Gio.Cancellable`
+  (cancelado no destroy). Métodos `XxxAsync()` retornam promise.
+- `Gio.DBusProxy.prototype.call` NÃO é promisificado na shell; use
+  `Gio.DBus.session.call(...)` (DBusConnection.call é).
+- Posição: MPRIS não notifica Position. Lemos com Properties.Get só em play/pause,
+  troca de faixa e `Seeked`, e estimamos (base + tempo × Rate). O timer de 1 s do
+  progresso roda só com a Ilha expandida + mapeada + tocando.
+- Capa: `Gio.FileIcon` do `mpris:artUrl` (file:// ou https:// — o St carrega async
+  via GVfs); fallback ícone do app (DesktopEntry) → `audio-x-generic-symbolic`.
+- Ondinha usa `Clutter.PropertyTransition` direto (repeat infinito), não `ease()`:
+  o ease da shell chama `Meta.disable_unredirect_for_display` enquanto anima, o que
+  pesaria em jogos/vídeo em tela cheia. Só anima quando mapeada e tocando.
+- Barra de progresso: trilha com layout fixo e fill em (0,0) com largura calculada
+  (BinLayout ignorava `x_align: START` e centralizava o fill).
 
 ## Claude Code → Ilha (etapa 3, planejado)
 Hooks chamam `hooks/ilha-hook.sh`, que lê o JSON do stdin e grava atomicamente
@@ -79,7 +106,7 @@ Antes de editar `~/.claude/settings.json`, fazer backup em `settings.json.bak` e
 manter `"theme": "auto"`.
 
 ## Fluxo de trabalho
-Etapas, um commit cada: 1 MVP ✅ · 2 Música · 3 Claude Code · 4 Notificações ·
+Etapas, um commit cada: 1 MVP ✅ · 2 Música ✅ · 3 Claude Code · 4 Notificações ·
 5 Preferências (GSettings + prefs.js Adw; inclui opção de mover o relógio) ·
 6 Polimento visual + README.
 Perguntar ao usuário antes de mexer em configurações do sistema.

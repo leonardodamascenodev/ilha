@@ -2,6 +2,7 @@ UUID      := ilha@leonardodamascenodev
 SRC       := $(CURDIR)/$(UUID)
 EXT_DIR   := $(HOME)/.local/share/gnome-shell/extensions
 RESOLUTION ?= 1600x900
+NODE      ?= $(or $(shell command -v node),$(lastword $(sort $(wildcard $(HOME)/.nvm/versions/node/*/bin/node))))
 
 .PHONY: help link unlink schemas nested smoke screenshots logs zip check
 
@@ -41,9 +42,9 @@ logs:
 	journalctl -f -o cat /usr/bin/gnome-shell
 
 check:
-	@for f in $$(find $(SRC) -name '*.js'); do node --check "$$f" || exit 1; done && echo "sintaxe ok"
+	@for f in $$(find $(SRC) -name '*.js'); do $(NODE) --check "$$f" || exit 1; done && echo "sintaxe ok"
 
 zip: schemas
 	cd $(SRC) && gnome-extensions pack --force \
-		--extra-source=widgets --extra-source=clockMover.js --extra-source=island.js \
+		--extra-source=widgets --extra-source=services --extra-source=clockMover.js --extra-source=island.js \
 		--out-dir=$(CURDIR)

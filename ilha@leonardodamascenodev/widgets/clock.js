@@ -37,6 +37,16 @@ class IlhaClockWidget extends St.BoxLayout {
         this.connect('destroy', () => this._onDestroy());
     }
 
+    /** Compacto = uma linha pequena (cabeçalho quando há outras seções). */
+    setCompact(compact) {
+        this.vertical = !compact;
+        this.x_align = compact ? Clutter.ActorAlign.START : Clutter.ActorAlign.CENTER;
+        if (compact)
+            this.add_style_class_name('compact');
+        else
+            this.remove_style_class_name('compact');
+    }
+
     _update() {
         this._time.text = this._wallClock.clock;
         const date = this._dateFormat.format(new Date());
