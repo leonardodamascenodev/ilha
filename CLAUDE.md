@@ -18,14 +18,20 @@ ilha@leonardodamascenodev/   ← o que vai pro zip; symlink em ~/.local/share/gn
   extension.js      enable()/disable(): monta e desmonta tudo
   island.js         ator principal (estados collapsed/compact/expanded, animações, hover)
   clockMover.js     move o relógio (dateMenu) do centro p/ a direita e devolve no disable
+  prefs.js          preferências (Adw); por enquanto só "responder permissões na Ilha"
+  schemas/          GSettings org.gnome.shell.extensions.ilha
   widgets/          UI: clock.js, media.js (MediaWidget + MediaCompact), waveform.js,
-                    claude.js (ClaudeIndicator/Widget/Compact), compact.js (CompactView)
+                    claude.js (ClaudeIndicator/Widget/Compact + limites), compact.js
+                    (CompactView), permission.js (PermissionCard), activity.js (textos pt-BR)
   services/         fontes de dados: mpris.js (MprisWatcher/MprisPlayer), claude.js
-                    (ClaudeWatcher); notificações e bateria na etapa 4
+                    (ClaudeWatcher), permissions.js (PermissionBroker, D-Bus);
+                    notificações e bateria na etapa 4
   stylesheet.css
 tools/              testes na shell aninhada, captura de tela, fake-player.py (MPRIS falso),
-                    fake-claude.sh (simula eventos do Claude Code pelo hook real)
-hooks/ilha-hook.sh  chamado pelos hooks do Claude Code (~/.claude/settings.json)
+                    fake-claude.sh (simula eventos do Claude Code pelo hook real),
+                    nested-permission-test.sh + test-helper/ilha-test@local (só teste)
+hooks/ilha-hook.sh        chamado pelos hooks do Claude Code (~/.claude/settings.json)
+hooks/ilha-statusline.sh  statusline do Claude Code; grava os limites do plano
 docs/screenshots/   imagens do README (geradas por `make screenshots`)
 ```
 
@@ -33,8 +39,10 @@ docs/screenshots/   imagens do README (geradas por `make screenshots`)
 - `make link` — cria o symlink da extensão
 - `make check` — checa sintaxe dos .js (node --check; acha o node do nvm sozinho)
 - `make smoke` — sobe shell aninhada, liga/desliga/religa a Ilha e lista erros dela
-- `make screenshots` — fotografa recolhida/compacta/expandida em docs/screenshots
-  (sobe o `tools/fake-player.py` para a música)
+- `make permission-test` — teste de ponta a ponta das permissões (aninhada isolada:
+  XDG_DATA/CONFIG/CACHE_HOME temporários; ~50 asserções; deve terminar com 0 falhas)
+- `make screenshots` — fotografa recolhida/compacta/expandida/claude em docs/screenshots
+  (sobe o `tools/fake-player.py` para a música e usa XDG_CACHE_HOME temporário)
 - `tools/fake-player.py [--paused]` — player MPRIS falso (rodar dentro do
   dbus-run-session da aninhada; controlável via `gdbus call ... Player.PlayPause`)
 - `make nested` — shell aninhada interativa (1600x900) pra testar com o mouse
@@ -44,6 +52,23 @@ docs/screenshots/   imagens do README (geradas por `make screenshots`)
 Na sessão principal (Wayland) mudanças só carregam após logout/login; teste sempre na
 shell aninhada. O dconf é compartilhado: ativar a extensão na aninhada também a deixa
 ativa na sessão principal no próximo login.
+
+## Regra de segurança: permissões do Claude Code
+- O D-Bus da Ilha (`io.github.leonardodamascenodev.Ilha`, objeto
+  `/io/github/leonardodamascenodev/Ilha`) expõe **SÓ `RequestPermission`**. Nenhum
+  método D-Bus (nem outra API) pode responder, aprovar, negar ou listar pedidos.
+- A decisão sai **exclusivamente de um clique do usuário** no cartão da Ilha:
+  `PermissionCard` → `PermissionBroker.decide()`. Não chamar `decide()` de nenhum
+  outro lugar; não criar atalho, timer ou "auto-aprovar".
+- Anti-clique acidental: botões travados por 600 ms (esmaecidos) sempre que o cartão
+  aparece ou troca de pedido; `can_focus: false`; um clique desativa todos.
+  "Sempre" é visualmente mais discreto que "Permitir" (grava regra permanente).
+- "Sempre" só repassa sugestões que PERMITEM (addRules allow, setMode exceto
+  bypassPermissions, addDirectories); o resto é descartado.
+- O hook chama o método no dono único atual de `org.gnome.Shell` (não no nome
+  bem-conhecido), e só imprime a resposta se for um JSON de decisão válido.
+- `tools/test-helper/ilha-test@local` clica nos botões só na aninhada isolada do
+  teste; nunca instalar na sessão real nem pôr no zip.
 
 ## Regras (diretrizes do extensions.gnome.org)
 - API de módulos ES do GNOME 45+ (`import ... from 'resource:///org/gnome/shell/...'`,
@@ -127,8 +152,43 @@ ativa na sessão principal no próximo login.
   `_setState()` sempre zera a escala.
 - Testar sem mexer no cache real: `XDG_CACHE_HOME=<tmp>` na shell aninhada e no hook.
 
+## Claude Code avançado (etapa 3.5)
+Inspirado em parte por windows-dynamic-island (HeyyCzer, GPL-3.0; clone de estudo em
+~/projetos/ref/). **Não copiar código de lá**: a Ilha é GPL-2.0-or-later.
+- Hooks no settings.json (backup em `settings.json.bak-etapa3.5`): os de antes +
+  PermissionRequest (timeout 600), PostToolUseFailure, StopFailure; `statusLine` →
+  `hooks/ilha-statusline.sh`.
+- Arquivo da sessão ganhou: `ts_ms`, `prompt` (1ª linha, 200 chars), `turn_start`/
+  `turn_end` (ms), `activity` {tool, arg} (PreToolUse; null = "pensando…"), `last_tool`
+  (PostToolUse, casa com pedidos). O hook mescla com o arquivo anterior e usa
+  `umask 077` (o prompt é pessoal).
+- PermissionRequest: hook grava attention e chama `busctl --user --json=short
+  --timeout=595 call <dono de org.gnome.Shell> ... RequestPermission s <json>`.
+  `busctl` e não `gdbus`: o gdbus interpreta o argumento como texto GVariant.
+  Strings > 4 KB saem do tool_input (limite de argv; o casamento tolera campos a
+  menos). Resposta vazia = não imprime nada → diálogo do terminal decide.
+  Com decisão, imprime no fd 3 (stdout original) e grava working.
+- Ler campos do jq com separador `\x1f`: com tab no IFS, campos vazios colapsam.
+- `PermissionBroker` solta o pedido (responde '') em: PostToolUse/Failure com mesma
+  ferramenta + `ilha_key` (arg da atividade); UserPromptSubmit/Stop/StopFailure/
+  SessionStart/SessionEnd da sessão (só eventos com `ts_ms` > chegada do pedido);
+  o `busctl` sumir do barramento (`bus_watch_name` no sender); tool_result no
+  transcript (FileMonitor só enquanto pendente; lê os últimos 512 KB async; só vale
+  resultado escrito depois do tamanho do arquivo na chegada); 580 s; pref desligada;
+  disable(). AskUserQuestion/ExitPlanMode nunca são segurados.
+- Clutter pula transição implícita de ator ainda não mapeado, e no `notify::mapped`
+  do pai os filhos ainda não estão mapeados: a trava escuta `notify::mapped` da
+  própria caixa de botões. O getter (`opacity`) devolve o valor FINAL da transição.
+- Limites: `limits.json` = {five_hour, seven_day: {used, resets_at (s)}}; janela com
+  resets_at passado some (o timer de vencimentos inclui esses deadlines). Só aparecem
+  junto das sessões, para não deixar toda expansão mais alta.
+- Cronômetro do turno: timer de 1 s só com o ClaudeWidget mapeado e sessão working.
+- Testar a fundo: `make permission-test`. RemoteDesktop do Mutter não move o ponteiro
+  na aninhada (backend X11) e não existe no `--headless`; por isso o ajudante de teste.
+
 ## Fluxo de trabalho
-Etapas, um commit cada: 1 MVP ✅ · 2 Música ✅ · 3 Claude Code ✅ · 4 Notificações ·
+Etapas, um commit cada: 1 MVP ✅ · 2 Música ✅ · 3 Claude Code ✅ ·
+3.5 Claude Code avançado (permissões, atividade, limites) ✅ · 4 Notificações ·
 5 Preferências (GSettings + prefs.js Adw; inclui opção de mover o relógio) ·
 6 Polimento visual + README.
 Perguntar ao usuário antes de mexer em configurações do sistema.

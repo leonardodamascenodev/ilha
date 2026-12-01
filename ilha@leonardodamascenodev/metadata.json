@@ -2,7 +2,10 @@
   "uuid": "ilha@leonardodamascenodev",
   "name": "Ilha",
   "description": "Uma Dynamic Island para o GNOME Shell, no estilo dos apps de notch do macOS: música, status do Claude Code, notificações, hora e bateria numa pílula preta que desce do topo da tela quando você passa o mouse.",
-  "shell-version": ["46"],
+  "shell-version": [
+    "46"
+  ],
   "url": "https://github.com/leonardodamascenodev/ilha",
-  "version": 1
+  "version": 1,
+  "settings-schema": "org.gnome.shell.extensions.ilha"
 }

@@ -21,6 +21,43 @@ make nested    # testa numa GNOME Shell aninhada
 
 Requer GNOME Shell 46.
 
+## Claude Code
+
+![Ilha com um pedido de permissão do Claude Code](docs/screenshots/claude.png)
+
+A Ilha mostra as sessões do Claude Code e o que cada uma está fazendo, com frases como "editando app.js", "rodando npm test" ou "github: create issue". Junto aparecem o último prompt e o cronômetro do turno. Também dá para responder pedidos de permissão direto nela.
+
+- **Permissões:** quando o Claude Code pede para rodar um comando, editar um arquivo ou abrir uma URL, a Ilha mostra o que é e oferece três botões:
+  - **Permitir**;
+  - **Sempre**, que grava a regra sugerida pelo Claude Code, como `Bash(npm test:*)`, e é mostrado de forma mais discreta;
+  - **Negar**.
+
+  Os botões ficam travados por 600 ms quando o cartão aparece, contra clique acidental. Se você responder no terminal, a Ilha solta o pedido sozinha. Perguntas (AskUserQuestion) e planos (ExitPlanMode) continuam no terminal. A opção pode ser desligada nas preferências da extensão.
+- **Limites do plano:** o uso da janela de 5 h e da semanal, lido da statusline do Claude Code (só nos planos Pro/Max). Nenhum token é usado.
+
+### Ligando os hooks
+
+Requer `jq`, além do `busctl` e do `gdbus`, que já vêm no Ubuntu. Em `~/.claude/settings.json`, aponte os eventos para `hooks/ilha-hook.sh` e a statusline para `hooks/ilha-statusline.sh`:
+
+```jsonc
+{
+  "hooks": {
+    // SessionStart, UserPromptSubmit, PreToolUse, PostToolUse,
+    // PostToolUseFailure, Notification, Stop, StopFailure, SessionEnd:
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "~/projetos/ilha/hooks/ilha-hook.sh", "timeout": 5 }] }],
+    // PermissionRequest espera o seu clique: timeout longo.
+    "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "~/projetos/ilha/hooks/ilha-hook.sh", "timeout": 600 }] }]
+  },
+  "statusLine": { "type": "command", "command": "~/projetos/ilha/hooks/ilha-statusline.sh" }
+}
+```
+
+**Segurança.** A Ilha expõe no D-Bus só um método, `RequestPermission`, que o hook chama e fica esperando. Nenhum método responde ou aprova um pedido: a decisão só sai de um clique na Ilha. Além disso, o hook fala com o dono atual de `org.gnome.Shell`, nunca com um nome que outro processo poderia registrar.
+
+## Créditos
+
+Inspirado em parte por [windows-dynamic-island](https://github.com/heyyczer/windows-dynamic-island), de HeyyCzer. A integração com o Claude Code foi reimplementada do zero em GJS/bash, sem código copiado.
+
 ## Licença
 
 GPL-2.0-or-later

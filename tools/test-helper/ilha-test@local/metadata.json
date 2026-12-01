@@ -1,0 +1,6 @@
+{
+  "uuid": "ilha-test@local",
+  "name": "Ilha (ajudante de teste)",
+  "description": "Só para tools/nested-permission-test.sh, numa shell aninhada isolada. Nunca instalar na sessão real.",
+  "shell-version": ["46"]
+}

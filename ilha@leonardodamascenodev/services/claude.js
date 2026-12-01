@@ -8,6 +8,14 @@
 // assíncrono. Estados que "vencem" com o tempo (trabalhando sem sinal há
 // muito tempo, "terminou" recente) são reavaliados por UM timer agendado
 // para o próximo vencimento — nada de polling.
+//
+// Na mesma pasta, limits.json (escrito por hooks/ilha-statusline.sh) traz o
+// uso das janelas de 5 h e semanal do plano.
+//
+// Sinais:
+//   changed(transitionTo)  → algo mudou (transitionTo = novo estado, se mudou)
+//   session-event(session) → um evento novo do hook chegou (usado pelas permissões)
+//   session-removed(id)    → a sessão acabou (SessionEnd)
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -35,6 +43,8 @@ const STALE_WORKING_S = 20 * 60; // "trabalhando" sem nenhum evento → consider
 const RECENT_DONE_S = 10;        // "terminou" aparece na pílula compacta por esse tempo
 const HIDE_AFTER_S = 60 * 60;    // sessão sem eventos há 1 h some da lista
 
+const LIMITS_FILE = 'limits.json';
+
 function nowS() {
     return GLib.get_real_time() / 1_000_000;
 }
@@ -44,7 +54,29 @@ function isCancelled(e) {
 }
 
 function isSessionFile(name) {
-    return name?.endsWith('.json') && !name.startsWith('.');
+    return !!name?.endsWith('.json') && !name.startsWith('.') && name !== LIMITS_FILE;
+}
+
+function str(v) {
+    return typeof v === 'string' ? v : '';
+}
+
+function msOrNull(v) {
+    const n = Number(v);
+    return v !== null && Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function parseActivity(a) {
+    if (!a || typeof a !== 'object' || !str(a.tool))
+        return null;
+    return {tool: str(a.tool), arg: str(a.arg)};
+}
+
+function parseWindow(w) {
+    const used = Number(w?.used);
+    if (!w || !Number.isFinite(used))
+        return null;
+    return {used: Math.max(0, Math.min(100, used)), resetsAt: msOrNull(w.resets_at)};
 }
 
 export class ClaudeWatcher extends Signals.EventEmitter {
@@ -53,6 +85,7 @@ export class ClaudeWatcher extends Signals.EventEmitter {
         this._dir = Gio.File.new_for_path(
             GLib.build_filenamev([GLib.get_user_cache_dir(), 'ilha', 'claude']));
         this._sessions = new Map(); // nome do arquivo → sessão
+        this._limits = null;        // {fiveHour, sevenDay}, resetsAt em segundos
         this._cancellable = new Gio.Cancellable();
         this._monitor = null;
         this._monitorId = 0;
@@ -83,8 +116,12 @@ export class ClaudeWatcher extends Signals.EventEmitter {
                 50, GLib.PRIORITY_DEFAULT, this._cancellable);
             if (!infos.length)
                 break;
-            infos.map(i => i.get_name()).filter(isSessionFile)
-                .forEach(name => this._load(this._dir.get_child(name)));
+            for (const name of infos.map(i => i.get_name())) {
+                if (isSessionFile(name))
+                    this._load(this._dir.get_child(name));
+                else if (name === LIMITS_FILE)
+                    this._loadLimits(this._dir.get_child(name));
+            }
         }
     }
 
@@ -103,6 +140,12 @@ export class ClaudeWatcher extends Signals.EventEmitter {
 
     _onMonitorEvent(file, other, type) {
         const E = Gio.FileMonitorEvent;
+        const target = type === E.RENAMED ? other : file;
+        if (target?.get_basename() === LIMITS_FILE) {
+            if (type !== E.DELETED && type !== E.MOVED_OUT)
+                this._loadLimits(target);
+            return;
+        }
         switch (type) {
         case E.CREATED:
         case E.CHANGES_DONE_HINT:
@@ -131,15 +174,29 @@ export class ClaudeWatcher extends Signals.EventEmitter {
             if (!(data.state in PRIORITY))
                 return;
             const old = this._sessions.get(name);
-            this._sessions.set(name, {
+            const ts = Number(data.ts) || nowS();
+            const session = {
                 id: String(data.session_id ?? name.slice(0, -5)),
                 state: data.state,
+                event: str(data.event),
                 project: String(data.project || GLib.path_get_basename(data.cwd ?? '') || 'Claude Code'),
                 cwd: String(data.cwd ?? ''),
                 message: String(data.message ?? ''),
-                ts: Number(data.ts) || nowS(),
+                ts,
+                tsMs: msOrNull(data.ts_ms) ?? ts * 1000,
                 pids: Array.isArray(data.pids) ? data.pids.map(Number).filter(Boolean) : [],
-            });
+                prompt: str(data.prompt),
+                turnStart: msOrNull(data.turn_start),
+                turnEnd: msOrNull(data.turn_end),
+                activity: parseActivity(data.activity),
+                lastTool: parseActivity(data.last_tool),
+            };
+            // Leitura atrasada de uma versão antiga do arquivo: ignora.
+            if (old && session.tsMs < old.tsMs)
+                return;
+            this._sessions.set(name, session);
+            if (!old || session.tsMs > old.tsMs)
+                this.emit('session-event', session);
             const changed = old?.state !== data.state;
             this._update(changed ? data.state : null);
         } catch (e) {
@@ -151,9 +208,28 @@ export class ClaudeWatcher extends Signals.EventEmitter {
         }
     }
 
-    _remove(name) {
-        if (this._sessions.delete(name))
+    async _loadLimits(file) {
+        try {
+            const [bytes] = await file.load_contents_async(this._cancellable);
+            const data = JSON.parse(this._decoder.decode(bytes));
+            const fiveHour = parseWindow(data.five_hour);
+            const sevenDay = parseWindow(data.seven_day);
+            this._limits = fiveHour || sevenDay ? {fiveHour, sevenDay} : null;
             this._update(null);
+        } catch (e) {
+            if (!isCancelled(e) && !e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND) &&
+                !(e instanceof SyntaxError))
+                console.warn(`[Ilha] Claude: erro lendo ${LIMITS_FILE}: ${e.message}`);
+        }
+    }
+
+    _remove(name) {
+        const session = this._sessions.get(name);
+        if (!session)
+            return;
+        this._sessions.delete(name);
+        this.emit('session-removed', session.id);
+        this._update(null);
     }
 
     /** Estado efetivo de uma sessão, aplicando os vencimentos por tempo. */
@@ -173,18 +249,20 @@ export class ClaudeWatcher extends Signals.EventEmitter {
             this._expiryId = 0;
         }
         const now = nowS();
-        let next = Infinity;
+        const deadlines = [];
         for (const s of this._sessions.values()) {
-            const deadlines = [s.ts + HIDE_AFTER_S];
+            deadlines.push(s.ts + HIDE_AFTER_S);
             if (s.state === ClaudeState.WORKING)
                 deadlines.push(s.ts + STALE_WORKING_S);
             if (s.state === ClaudeState.DONE)
                 deadlines.push(s.ts + RECENT_DONE_S);
-            for (const d of deadlines) {
-                if (d > now)
-                    next = Math.min(next, d);
-            }
         }
+        // Janela de limite que renova some da Ilha.
+        for (const w of [this._limits?.fiveHour, this._limits?.sevenDay]) {
+            if (w?.resetsAt)
+                deadlines.push(w.resetsAt);
+        }
+        const next = Math.min(...deadlines.filter(d => d > now));
         if (next === Infinity)
             return;
         const ms = Math.ceil((next - now) * 1000) + 50;
@@ -223,7 +301,34 @@ export class ClaudeWatcher extends Signals.EventEmitter {
             return null;
         if (top.state === ClaudeState.DONE && now - top.ts > RECENT_DONE_S)
             return null;
-        return {state: top.state, project: top.project, count: sessions.filter(s => s.state === top.state).length};
+        return {
+            state: top.state,
+            event: top.event,
+            project: top.project,
+            activity: top.activity,
+            count: sessions.filter(s => s.state === top.state).length,
+        };
+    }
+
+    /** Projeto de uma sessão (para o cartão de permissão). */
+    projectOf(sessionId) {
+        for (const s of this._sessions.values()) {
+            if (s.id === sessionId)
+                return s.project;
+        }
+        return null;
+    }
+
+    /**
+     * Limites do plano, sem as janelas que já renovaram (o valor antigo não
+     * vale mais). null = sem dados (plano sem rate_limits ou statusline off).
+     */
+    get limits() {
+        const now = nowS();
+        const valid = w => (w && (!w.resetsAt || w.resetsAt > now) ? w : null);
+        const fiveHour = valid(this._limits?.fiveHour);
+        const sevenDay = valid(this._limits?.sevenDay);
+        return fiveHour || sevenDay ? {fiveHour, sevenDay} : null;
     }
 
     /** Traz pra frente a janela do terminal/editor onde a sessão roda. */

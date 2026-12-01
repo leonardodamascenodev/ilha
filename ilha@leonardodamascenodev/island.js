@@ -46,7 +46,7 @@ const HOVER_OUT_DELAY = 400; // ms
 
 export const Island = GObject.registerClass(
 class IlhaIsland extends St.Widget {
-    _init({mpris, claude}) {
+    _init({mpris, claude, permissions}) {
         super._init({
             name: 'ilha',
             style_class: 'ilha',
@@ -81,7 +81,7 @@ class IlhaIsland extends St.Widget {
         });
         this._clock = new ClockWidget();
         this._media = new MediaWidget(mpris);
-        this._claudeWidget = new ClaudeWidget(claude);
+        this._claudeWidget = new ClaudeWidget(claude, permissions);
         this._content.add_child(this._clock);
         this._content.add_child(this._media);
         this._content.add_child(this._claudeWidget);
@@ -106,6 +106,8 @@ class IlhaIsland extends St.Widget {
         Main.layoutManager.connectObject('monitors-changed', () => this.snapToState(), this);
         Main.panel.connectObject('notify::height', () => this.snapToState(), this);
         mpris.connectObject('changed', () => this._onActivityChanged(), this);
+        // Pedido de permissão chegou/saiu: o cartão muda a altura do conteúdo.
+        permissions.connectObject('changed', () => this._onActivityChanged(), this);
         claude.connectObject('changed', (w, transition) => {
             this._onActivityChanged();
             if (transition === ClaudeState.ATTENTION || transition === ClaudeState.DONE)

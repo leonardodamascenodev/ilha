@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<schemalist gettext-domain="ilha">
+  <schema id="org.gnome.shell.extensions.ilha" path="/org/gnome/shell/extensions/ilha/">
+    <key name="claude-approve-in-island" type="b">
+      <default>true</default>
+      <summary>Responder permissões do Claude Code na Ilha</summary>
+      <description>Mostra os pedidos de permissão do Claude Code na Ilha com os botões Permitir, Sempre e Negar. Desligado, a Ilha só avisa e a resposta fica no terminal.</description>
+    </key>
+  </schema>
+</schemalist>

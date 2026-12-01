@@ -4,13 +4,14 @@ EXT_DIR   := $(HOME)/.local/share/gnome-shell/extensions
 RESOLUTION ?= 1600x900
 NODE      ?= $(or $(shell command -v node),$(lastword $(sort $(wildcard $(HOME)/.nvm/versions/node/*/bin/node))))
 
-.PHONY: help link unlink schemas nested smoke screenshots logs zip check
+.PHONY: help link unlink schemas nested smoke permission-test screenshots logs zip check
 
 help:
 	@echo "make link     - cria o symlink em $(EXT_DIR)"
 	@echo "make schemas  - compila os GSettings schemas"
 	@echo "make nested   - abre uma GNOME Shell aninhada (Wayland) com a Ilha ativa"
 	@echo "make smoke    - liga/desliga a Ilha numa shell aninhada e mostra erros"
+	@echo "make permission-test - testa as permissões do Claude Code de ponta a ponta"
 	@echo "make screenshots - captura a Ilha recolhida/expandida em docs/screenshots"
 	@echo "make logs     - segue os logs da gnome-shell"
 	@echo "make check    - checa a sintaxe dos .js"
@@ -34,6 +35,9 @@ nested: schemas
 
 smoke: schemas
 	./tools/nested-smoke.sh
+
+permission-test: schemas
+	./tools/nested-permission-test.sh
 
 screenshots: schemas
 	./tools/nested-screenshot.sh

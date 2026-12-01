@@ -246,3 +246,150 @@
 .ilha-compact-claude:done .ilha-compact-claude-status {
     color: #30d158;
 }
+
+.ilha-claude-prompt {
+    font-size: 8.5pt;
+    font-style: italic;
+    color: rgba(255, 255, 255, 0.38);
+}
+
+.ilha-compact-claude-status {
+    max-width: 130px;
+}
+
+/* ── Permissão ─────────────────────────────────────────────────────────── */
+
+.ilha-permission {
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background-color: rgba(255, 159, 10, 0.10);
+    border: 1px solid rgba(255, 159, 10, 0.28);
+    spacing: 8px;
+}
+
+.ilha-permission-header {
+    spacing: 8px;
+}
+
+.ilha-permission-icon {
+    font-size: 12pt;
+    font-weight: 800;
+    color: #ff9f0a;
+}
+
+.ilha-permission-title {
+    font-size: 10pt;
+    font-weight: 700;
+}
+
+.ilha-permission-counter {
+    font-size: 8.5pt;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.ilha-permission-detail {
+    font-family: monospace;
+    font-size: 9pt;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background-color: rgba(0, 0, 0, 0.55);
+    color: #f5f5f5;
+}
+
+.ilha-permission-always {
+    font-size: 8.5pt;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.ilha-permission-buttons {
+    spacing: 8px;
+    padding-top: 2px;
+}
+
+.ilha-permission-button {
+    font-size: 9.5pt;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 99px;
+    color: #ffffff;
+}
+
+/* Permitir: o destaque. */
+.ilha-permission-button.allow {
+    background-color: #ffffff;
+    color: #000000;
+}
+
+.ilha-permission-button.allow:hover {
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+/* Sempre: grava regra permanente → discreto, só contorno. */
+.ilha-permission-button.always {
+    font-weight: 400;
+    color: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.ilha-permission-button.always:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Negar: texto, sem fundo. */
+.ilha-permission-button.deny {
+    font-weight: 400;
+    color: #ff6961;
+}
+
+.ilha-permission-button.deny:hover {
+    background-color: rgba(255, 105, 97, 0.14);
+}
+
+/* ── Limites do plano ──────────────────────────────────────────────────── */
+
+.ilha-claude-limits {
+    padding: 8px 8px 0;
+    spacing: 4px;
+}
+
+.ilha-limit-row {
+    spacing: 10px;
+}
+
+.ilha-limit-title {
+    font-size: 8.5pt;
+    color: rgba(255, 255, 255, 0.55);
+    min-width: 46px;
+}
+
+.ilha-limit-track {
+    height: 4px;
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+.ilha-limit-fill {
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+.ilha-limit-row.warn .ilha-limit-fill {
+    background-color: #ff9f0a;
+}
+
+.ilha-limit-row.crit .ilha-limit-fill {
+    background-color: #ff453a;
+}
+
+.ilha-limit-pct {
+    font-size: 8.5pt;
+    font-weight: 700;
+    font-feature-settings: "tnum";
+    min-width: 32px;
+}
+
+.ilha-limit-reset {
+    font-size: 8.5pt;
+    color: rgba(255, 255, 255, 0.4);
+}

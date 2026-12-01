@@ -11,6 +11,7 @@ import {ClockMover} from './clockMover.js';
 import {Island} from './island.js';
 import {MprisWatcher} from './services/mpris.js';
 import {ClaudeWatcher} from './services/claude.js';
+import {PermissionBroker} from './services/permissions.js';
 
 export default class IlhaExtension extends Extension {
     enable() {
@@ -19,8 +20,14 @@ export default class IlhaExtension extends Extension {
 
         this._mpris = new MprisWatcher();
         this._claude = new ClaudeWatcher();
+        this._settings = this.getSettings();
+        this._permissions = new PermissionBroker({claude: this._claude, settings: this._settings});
 
-        this._island = new Island({mpris: this._mpris, claude: this._claude});
+        this._island = new Island({
+            mpris: this._mpris,
+            claude: this._claude,
+            permissions: this._permissions,
+        });
         Main.layoutManager.addTopChrome(this._island, {
             affectsInputRegion: true,
             trackFullscreen: true, // some quando um app está em tela cheia
@@ -42,6 +49,11 @@ export default class IlhaExtension extends Extension {
         // Serviços depois da UI (os widgets escutam eles até o destroy).
         this._mpris?.destroy();
         this._mpris = null;
+        // Antes do ClaudeWatcher (escuta ele). Solta quem estiver esperando
+        // e tira o objeto/nome do D-Bus.
+        this._permissions?.destroy();
+        this._permissions = null;
+        this._settings = null;
         this._claude?.destroy();
         this._claude = null;
 
