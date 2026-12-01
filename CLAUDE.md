@@ -18,12 +18,14 @@ ilha@leonardodamascenodev/   ← o que vai pro zip; symlink em ~/.local/share/gn
   extension.js      enable()/disable(): monta e desmonta tudo
   island.js         ator principal (estados collapsed/compact/expanded, animações, hover)
   clockMover.js     move o relógio (dateMenu) do centro p/ a direita e devolve no disable
-  widgets/          UI: clock.js, media.js (MediaWidget + MediaCompact), waveform.js
-  services/         fontes de dados: mpris.js (MprisWatcher/MprisPlayer); claude,
-                    notificações, bateria nas etapas 3–4
+  widgets/          UI: clock.js, media.js (MediaWidget + MediaCompact), waveform.js,
+                    claude.js (ClaudeIndicator/Widget/Compact), compact.js (CompactView)
+  services/         fontes de dados: mpris.js (MprisWatcher/MprisPlayer), claude.js
+                    (ClaudeWatcher); notificações e bateria na etapa 4
   stylesheet.css
-tools/              testes na shell aninhada, captura de tela, fake-player.py (MPRIS falso)
-hooks/              script chamado pelos hooks do Claude Code (etapa 3)
+tools/              testes na shell aninhada, captura de tela, fake-player.py (MPRIS falso),
+                    fake-claude.sh (simula eventos do Claude Code pelo hook real)
+hooks/ilha-hook.sh  chamado pelos hooks do Claude Code (~/.claude/settings.json)
 docs/screenshots/   imagens do README (geradas por `make screenshots`)
 ```
 
@@ -96,17 +98,37 @@ ativa na sessão principal no próximo login.
 - Barra de progresso: trilha com layout fixo e fill em (0,0) com largura calculada
   (BinLayout ignorava `x_align: START` e centralizava o fill).
 
-## Claude Code → Ilha (etapa 3, planejado)
-Hooks chamam `hooks/ilha-hook.sh`, que lê o JSON do stdin e grava atomicamente
-(`tmp` + `mv`) `~/.cache/ilha/claude/<session_id>.json` com {state, cwd, event, ts}.
-Estados: UserPromptSubmit/PreToolUse → working, Notification → attention,
-Stop → done, SessionEnd → apaga o arquivo. A extensão observa a pasta com
-`Gio.FileMonitor`. Se a Ilha não estiver ativa, o script cai no `notify-send`.
-Antes de editar `~/.claude/settings.json`, fazer backup em `settings.json.bak` e
-manter `"theme": "auto"`.
+## Claude Code → Ilha
+- `~/.claude/settings.json` (backup em `settings.json.bak`) chama
+  `hooks/ilha-hook.sh` em SessionStart, UserPromptSubmit, Pre/PostToolUse,
+  Notification, Stop e SessionEnd (timeout 5 s). Manter `"theme": "auto"`.
+- O hook lê o JSON do stdin com jq e grava atomicamente (`.tmp` + `mv`)
+  `~/.cache/ilha/claude/<session_id>.json` = {session_id, state, event, cwd, project,
+  message, ts, pids}. Estados: SessionStart → idle; UserPromptSubmit/Pre/PostToolUse
+  → working; Notification → attention (mas `idle_prompt` não rebaixa done/idle);
+  Stop → done; SessionEnd → apaga o arquivo. session_id validado (`[A-Za-z0-9_-]`).
+- Nunca escreve no stdout e sempre sai 0 (stdout de PreToolUse pode virar decisão
+  de permissão!).
+- Reserva: em Notification/Stop, se `GetExtensionInfo` (gdbus no org.gnome.Shell) não
+  disser `'state': <1.0>`, chama `notify-send` com os textos antigos.
+- `pids` = ancestrais do processo do hook (claude → shell → terminal); clicar na
+  sessão na Ilha ativa a janela cujo `get_pid()` bate (ou o app do PID).
+- `ClaudeWatcher`: cria a pasta com `make_directory_async`, `monitor_directory`
+  (WATCH_MOVES — o `mv` chega como RENAMED com `other_file`), lê com
+  `load_contents_async`. Ignora arquivos começando com `.` (temporários).
+- Vencimentos por tempo com UM timer para o próximo deadline (sem polling):
+  working sem eventos há 20 min → idle; done aparece na compacta por 10 s; sessão
+  sem eventos há 1 h some da lista.
+- Compacta (`CompactView`): attention do Claude > música (com ✳/✓ pequeno ao lado da
+  ondinha) > só Claude. Transição para attention/done dá um "pulinho" na Ilha.
+- **Não use `ease({repeatCount, autoReverse})` na Ilha**: deixava a transição de
+  escala num estado inválido e a expansão seguinte levava scale a ~-7e13 (Ilha sumia
+  e a sombra escurecia a tela). O pulinho são dois `ease()` encadeados e
+  `_setState()` sempre zera a escala.
+- Testar sem mexer no cache real: `XDG_CACHE_HOME=<tmp>` na shell aninhada e no hook.
 
 ## Fluxo de trabalho
-Etapas, um commit cada: 1 MVP ✅ · 2 Música ✅ · 3 Claude Code · 4 Notificações ·
+Etapas, um commit cada: 1 MVP ✅ · 2 Música ✅ · 3 Claude Code ✅ · 4 Notificações ·
 5 Preferências (GSettings + prefs.js Adw; inclui opção de mover o relógio) ·
 6 Polimento visual + README.
 Perguntar ao usuário antes de mexer em configurações do sistema.

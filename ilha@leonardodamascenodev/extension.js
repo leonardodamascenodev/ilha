@@ -10,6 +10,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ClockMover} from './clockMover.js';
 import {Island} from './island.js';
 import {MprisWatcher} from './services/mpris.js';
+import {ClaudeWatcher} from './services/claude.js';
 
 export default class IlhaExtension extends Extension {
     enable() {
@@ -17,8 +18,9 @@ export default class IlhaExtension extends Extension {
         this._clockMover.moveRight();
 
         this._mpris = new MprisWatcher();
+        this._claude = new ClaudeWatcher();
 
-        this._island = new Island({mpris: this._mpris});
+        this._island = new Island({mpris: this._mpris, claude: this._claude});
         Main.layoutManager.addTopChrome(this._island, {
             affectsInputRegion: true,
             trackFullscreen: true, // some quando um app está em tela cheia
@@ -40,6 +42,8 @@ export default class IlhaExtension extends Extension {
         // Serviços depois da UI (os widgets escutam eles até o destroy).
         this._mpris?.destroy();
         this._mpris = null;
+        this._claude?.destroy();
+        this._claude = null;
 
         this._clockMover?.restore();
         this._clockMover = null;

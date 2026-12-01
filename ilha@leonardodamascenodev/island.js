@@ -18,7 +18,10 @@ import Clutter from 'gi://Clutter';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ClockWidget} from './widgets/clock.js';
-import {MediaWidget, MediaCompact} from './widgets/media.js';
+import {MediaWidget} from './widgets/media.js';
+import {ClaudeWidget} from './widgets/claude.js';
+import {CompactView} from './widgets/compact.js';
+import {ClaudeState} from './services/claude.js';
 
 const State = Object.freeze({
     COLLAPSED: 'collapsed',
@@ -43,7 +46,7 @@ const HOVER_OUT_DELAY = 400; // ms
 
 export const Island = GObject.registerClass(
 class IlhaIsland extends St.Widget {
-    _init({mpris}) {
+    _init({mpris, claude}) {
         super._init({
             name: 'ilha',
             style_class: 'ilha',
@@ -53,6 +56,7 @@ class IlhaIsland extends St.Widget {
         });
 
         this._mpris = mpris;
+        this._claude = claude;
         this._state = State.COLLAPSED;
         this._hoverTimeoutId = 0;
         this._debugTimeoutId = 0;
@@ -77,8 +81,10 @@ class IlhaIsland extends St.Widget {
         });
         this._clock = new ClockWidget();
         this._media = new MediaWidget(mpris);
+        this._claudeWidget = new ClaudeWidget(claude);
         this._content.add_child(this._clock);
         this._content.add_child(this._media);
+        this._content.add_child(this._claudeWidget);
         this._viewport.add_child(this._content);
 
         // Camada compacta
@@ -88,7 +94,8 @@ class IlhaIsland extends St.Widget {
             opacity: 0,
             visible: false,
         });
-        this._compact.add_child(new MediaCompact(mpris));
+        this._compactView = new CompactView({mpris, claude});
+        this._compact.add_child(this._compactView);
         this._viewport.add_child(this._compact);
 
         this.connect('notify::hover', () => this._onHoverChanged());
@@ -99,6 +106,14 @@ class IlhaIsland extends St.Widget {
         Main.layoutManager.connectObject('monitors-changed', () => this.snapToState(), this);
         Main.panel.connectObject('notify::height', () => this.snapToState(), this);
         mpris.connectObject('changed', () => this._onActivityChanged(), this);
+        claude.connectObject('changed', (w, transition) => {
+            this._onActivityChanged();
+            if (transition === ClaudeState.ATTENTION || transition === ClaudeState.DONE)
+                this._pulse();
+        }, this);
+
+        // Escala a partir do topo central (pro "pulo" de aviso).
+        this.set_pivot_point(0.5, 0);
 
         this.connect('destroy', () => this._onDestroy());
         // O posicionamento inicial só acontece depois que a Ilha entra no
@@ -174,11 +189,15 @@ class IlhaIsland extends St.Widget {
 
     /** Estado de repouso: compacto se tiver algo acontecendo. */
     _baseState() {
-        return this._mpris.player?.isPlaying ? State.COMPACT : State.COLLAPSED;
+        return this._compactView.hasActivity ? State.COMPACT : State.COLLAPSED;
     }
 
     _onActivityChanged() {
-        this._clock.setCompact(this._media.visible);
+        this._clock.setCompact(this._media.visible || this._claudeWidget.visible);
+        if (this._media.visible)
+            this._claudeWidget.add_style_class_name('separated');
+        else
+            this._claudeWidget.remove_style_class_name('separated');
 
         if (this._state === State.EXPANDED) {
             // Conteúdo pode ter mudado de altura (música apareceu/sumiu).
@@ -186,6 +205,40 @@ class IlhaIsland extends St.Widget {
         } else if (!this.hover && !this._hoverTimeoutId) {
             this._setState(this._baseState());
         }
+    }
+
+    /**
+     * "Pulinho" quando o Claude termina ou precisa de você (fora do hover).
+     * Duas animações encadeadas em vez de ease({repeatCount, autoReverse}):
+     * com repetição, a transição de escala ficava num estado inválido e a
+     * próxima expansão levava a escala a valores absurdos (Ilha sumia).
+     */
+    _pulse() {
+        if (this._state === State.EXPANDED)
+            return;
+        this._resetScale();
+        this.ease({
+            scale_x: 1.08,
+            scale_y: 1.08,
+            duration: 140,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onStopped: isFinished => {
+                if (!isFinished)
+                    return;
+                this.ease({
+                    scale_x: 1,
+                    scale_y: 1,
+                    duration: 260,
+                    mode: Clutter.AnimationMode.EASE_OUT_BACK,
+                });
+            },
+        });
+    }
+
+    _resetScale() {
+        this.remove_transition('scale-x');
+        this.remove_transition('scale-y');
+        this.set_scale(1, 1);
     }
 
     _resizeExpanded() {
@@ -255,6 +308,7 @@ class IlhaIsland extends St.Widget {
         const expanding = state === State.EXPANDED;
         const wasExpanded = this._state === State.EXPANDED;
         this._state = state;
+        this._resetScale();
 
         if (expanding)
             this.add_style_pseudo_class('expanded');

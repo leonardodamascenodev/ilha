@@ -13,6 +13,7 @@ import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 
 import {Waveform} from './waveform.js';
+import {ClaudeIndicator} from './claude.js';
 
 const COVER_SIZE = 56;
 const COMPACT_COVER_SIZE = 20;
@@ -240,11 +241,22 @@ class IlhaMediaCompact extends St.BoxLayout {
         });
         this.add_child(this._cover);
         this.add_child(new St.Widget({x_expand: true}));
+        // ✳ do Claude ao lado da ondinha quando os dois estão ativos.
+        this._claude = new ClaudeIndicator();
+        this._claude.add_style_class_name('small');
+        this._claude.visible = false;
+        this.add_child(this._claude);
         this._wave = new Waveform();
         this.add_child(this._wave);
 
         watcher.connectObject('changed', () => this._sync(), this);
         this._sync();
+    }
+
+    setClaudeState(state) {
+        this._claude.visible = state !== null;
+        if (state)
+            this._claude.setState(state);
     }
 
     _sync() {

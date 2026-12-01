@@ -153,3 +153,96 @@
     border-radius: 2px;
     background-color: #30d158;
 }
+
+/* ── Claude Code ───────────────────────────────────────────────────────── */
+
+.ilha-claude {
+    padding-bottom: 14px;
+    spacing: 2px;
+}
+
+/* separador fininho entre seções */
+.ilha-claude.separated {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 8px;
+}
+
+.ilha-claude-row {
+    padding: 6px 8px;
+    border-radius: 12px;
+}
+
+.ilha-claude-row:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.ilha-claude-row-box {
+    spacing: 12px;
+}
+
+.ilha-claude-indicator {
+    font-size: 15pt;
+    font-weight: 800;
+    min-width: 22px;
+    color: #d97757; /* laranja Claude */
+}
+
+.ilha-claude-indicator.attention {
+    color: #ff9f0a;
+}
+
+.ilha-claude-indicator.done {
+    color: #30d158;
+}
+
+.ilha-claude-indicator.small {
+    font-size: 11pt;
+    min-width: 16px;
+}
+
+.ilha-claude-project {
+    font-size: 10.5pt;
+    font-weight: 700;
+}
+
+.ilha-claude-detail {
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.ilha-claude-row:attention .ilha-claude-detail {
+    color: #ffb340;
+}
+
+.ilha-claude-time {
+    font-size: 8.5pt;
+    font-feature-settings: "tnum";
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.ilha-compact-claude {
+    spacing: 8px;
+}
+
+.ilha-compact-claude .ilha-claude-indicator {
+    font-size: 12pt;
+    min-width: 18px;
+}
+
+.ilha-compact-claude-project {
+    font-size: 9.5pt;
+    font-weight: 700;
+}
+
+.ilha-compact-claude-status {
+    font-size: 9pt;
+    color: #d97757;
+}
+
+.ilha-compact-claude:attention .ilha-compact-claude-status {
+    color: #ff9f0a;
+}
+
+.ilha-compact-claude:done .ilha-compact-claude-status {
+    color: #30d158;
+}
