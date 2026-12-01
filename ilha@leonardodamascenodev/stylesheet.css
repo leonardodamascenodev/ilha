@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+.ilha {
+    background-color: #000000;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.ilha:expanded {
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
+}
+
+.ilha-content {
+    padding: 0 24px;
+}
+
+.ilha-clock {
+    padding-top: 22px;
+    spacing: 2px;
+}
+
+.ilha-clock-time {
+    font-size: 34pt;
+    font-weight: 700;
+    font-feature-settings: "tnum";
+}
+
+.ilha-clock-date {
+    font-size: 11pt;
+    color: rgba(255, 255, 255, 0.6);
+}

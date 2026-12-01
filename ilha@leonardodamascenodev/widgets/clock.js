@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Relógio grande + data. Usa GnomeDesktop.WallClock, que só emite
+// notify::clock quando o minuto muda (sem polling) e respeita o
+// formato 12h/24h do sistema.
+
+import GObject from 'gi://GObject';
+import GnomeDesktop from 'gi://GnomeDesktop';
+import St from 'gi://St';
+import Clutter from 'gi://Clutter';
+
+export const ClockWidget = GObject.registerClass(
+class IlhaClockWidget extends St.BoxLayout {
+    _init() {
+        super._init({
+            style_class: 'ilha-clock',
+            vertical: true,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+
+        this._time = new St.Label({style_class: 'ilha-clock-time', x_align: Clutter.ActorAlign.CENTER});
+        this._date = new St.Label({style_class: 'ilha-clock-date', x_align: Clutter.ActorAlign.CENTER});
+        this.add_child(this._time);
+        this.add_child(this._date);
+
+        this._dateFormat = new Intl.DateTimeFormat(undefined, {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+        });
+
+        this._wallClock = new GnomeDesktop.WallClock({time_only: true});
+        this._clockId = this._wallClock.connect('notify::clock', () => this._update());
+        this._update();
+
+        this.connect('destroy', () => this._onDestroy());
+    }
+
+    _update() {
+        this._time.text = this._wallClock.clock;
+        const date = this._dateFormat.format(new Date());
+        this._date.text = date.charAt(0).toUpperCase() + date.slice(1);
+    }
+
+    _onDestroy() {
+        if (this._clockId) {
+            this._wallClock.disconnect(this._clockId);
+            this._clockId = 0;
+        }
+        this._wallClock = null;
+    }
+});
