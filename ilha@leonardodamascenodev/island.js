@@ -42,12 +42,12 @@ const RESIZE_DURATION = 220;
 const LAYER_FADE_IN = 220;
 const LAYER_FADE_OUT = 90;
 
-const HOVER_IN_DELAY = 0;    // ms (vai virar preferência na etapa 5)
-const HOVER_OUT_DELAY = 400; // ms
+const HOVER_IN_DELAY = 0; // ms; o de saída vem da preferência collapse-delay
 
 export const Island = GObject.registerClass(
 class IlhaIsland extends St.Widget {
-    _init({mpris, claude, permissions, notifications, battery}) {
+    /** Serviços de seções desligadas nas preferências chegam como null. */
+    _init({settings, mpris, claude, permissions, notifications, battery}) {
         super._init({
             name: 'ilha',
             style_class: 'ilha',
@@ -56,8 +56,7 @@ class IlhaIsland extends St.Widget {
             layout_manager: new Clutter.BinLayout(),
         });
 
-        this._mpris = mpris;
-        this._claude = claude;
+        this._settings = settings;
         this._state = State.COLLAPSED;
         this._hoverTimeoutId = 0;
         this._debugTimeoutId = 0;
@@ -81,13 +80,14 @@ class IlhaIsland extends St.Widget {
             visible: false,
         });
         this._clock = new ClockWidget(battery);
-        this._media = new MediaWidget(mpris);
-        this._claudeWidget = new ClaudeWidget(claude, permissions);
         this._content.add_child(this._clock);
-        this._content.add_child(this._media);
-        this._content.add_child(this._claudeWidget);
-        this._notificationsWidget = new NotificationsWidget(notifications);
-        this._content.add_child(this._notificationsWidget);
+        this._media = mpris ? new MediaWidget(mpris) : null;
+        this._claudeWidget = claude ? new ClaudeWidget(claude, permissions) : null;
+        this._notificationsWidget = notifications ? new NotificationsWidget(notifications) : null;
+        // Ordem na Ilha expandida: música, Claude, notificações.
+        this._sections = [this._media, this._claudeWidget, this._notificationsWidget]
+            .filter(w => w !== null);
+        this._sections.forEach(w => this._content.add_child(w));
         this._viewport.add_child(this._content);
 
         // Camada compacta
@@ -108,10 +108,10 @@ class IlhaIsland extends St.Widget {
         // connectObject desconecta sozinho quando a Ilha (ou o alvo) é destruído.
         Main.layoutManager.connectObject('monitors-changed', () => this.snapToState(), this);
         Main.panel.connectObject('notify::height', () => this.snapToState(), this);
-        mpris.connectObject('changed', () => this._onActivityChanged(), this);
+        mpris?.connectObject('changed', () => this._onActivityChanged(), this);
         // Pedido de permissão chegou/saiu: o cartão muda a altura do conteúdo.
-        permissions.connectObject('changed', () => this._onActivityChanged(), this);
-        notifications.connectObject(
+        permissions?.connectObject('changed', () => this._onActivityChanged(), this);
+        notifications?.connectObject(
             'changed', () => this._onActivityChanged(),
             'toast-changed', () => {
                 this._onActivityChanged();
@@ -119,7 +119,7 @@ class IlhaIsland extends St.Widget {
                     this._pulse();
             },
             this);
-        claude.connectObject('changed', (w, transition) => {
+        claude?.connectObject('changed', (w, transition) => {
             this._onActivityChanged();
             if (transition === ClaudeState.ATTENTION || transition === ClaudeState.DONE)
                 this._pulse();
@@ -206,11 +206,10 @@ class IlhaIsland extends St.Widget {
     }
 
     _onActivityChanged() {
-        const sections = [this._media, this._claudeWidget, this._notificationsWidget];
-        this._clock.setCompact(sections.some(s => s.visible));
+        this._clock.setCompact(this._sections.some(s => s.visible));
         // Separador fininho antes de cada seção que vem depois de outra visível.
         let above = false;
-        for (const s of sections) {
+        for (const s of this._sections) {
             if (above && s.visible)
                 s.add_style_class_name('separated');
             else
@@ -280,7 +279,7 @@ class IlhaIsland extends St.Widget {
         if (this.hover)
             this._scheduleState(State.EXPANDED, HOVER_IN_DELAY);
         else
-            this._scheduleState(this._baseState(), HOVER_OUT_DELAY);
+            this._scheduleState(this._baseState(), this._settings.get_uint('collapse-delay'));
     }
 
     /** Agenda uma troca de estado; um novo agendamento cancela o anterior. */
@@ -334,7 +333,7 @@ class IlhaIsland extends St.Widget {
         else
             this.remove_style_pseudo_class('expanded');
 
-        this._media.setActive(expanding);
+        this._media?.setActive(expanding);
         this._showLayer(this._content, expanding);
         this._showLayer(this._compact, state === State.COMPACT);
 

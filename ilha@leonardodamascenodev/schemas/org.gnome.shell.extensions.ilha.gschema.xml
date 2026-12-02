@@ -2,6 +2,37 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <schemalist gettext-domain="ilha">
   <schema id="org.gnome.shell.extensions.ilha" path="/org/gnome/shell/extensions/ilha/">
+    <key name="show-media" type="b">
+      <default>true</default>
+      <summary>Mostrar música</summary>
+      <description>Mostra o player de música (MPRIS) na Ilha.</description>
+    </key>
+    <key name="show-claude" type="b">
+      <default>true</default>
+      <summary>Mostrar Claude Code</summary>
+      <description>Mostra as sessões do Claude Code e os pedidos de permissão na Ilha.</description>
+    </key>
+    <key name="show-notifications" type="b">
+      <default>true</default>
+      <summary>Mostrar notificações</summary>
+      <description>Mostra as últimas notificações na Ilha. Desligado, os banners do GNOME funcionam normalmente.</description>
+    </key>
+    <key name="show-battery" type="b">
+      <default>true</default>
+      <summary>Mostrar bateria</summary>
+      <description>Mostra a bateria ao lado da data (só em aparelhos com bateria).</description>
+    </key>
+    <key name="move-clock" type="b">
+      <default>true</default>
+      <summary>Mover o relógio para a direita</summary>
+      <description>Tira o relógio do centro da barra superior (onde fica a Ilha) e o coloca à direita.</description>
+    </key>
+    <key name="collapse-delay" type="u">
+      <range min="0" max="2000"/>
+      <default>400</default>
+      <summary>Atraso para recolher (ms)</summary>
+      <description>Quanto tempo a Ilha espera depois que o mouse sai antes de recolher.</description>
+    </key>
     <key name="claude-approve-in-island" type="b">
       <default>true</default>
       <summary>Responder permissões do Claude Code na Ilha</summary>

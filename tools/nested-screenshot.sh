@@ -1,69 +1,75 @@
 #!/bin/bash
-# Fotografa a Ilha numa shell aninhada: recolhida, compacta (com música),
-# expandida, com o Claude Code (pedido de permissão + sessões + limites) e
-# com notificações.
-# Usa tools/fake-player.py como player MPRIS e tools/fake-claude.sh com um
-# XDG_CACHE_HOME temporário (não mexe nas sessões reais).
+# Fotografa os estados da Ilha numa GNOME Shell aninhada ISOLADA (ver
+# nested-lib.sh), só com dados de teste: player falso (fake-player.py),
+# sessões falsas do Claude Code (fake-claude.sh) e notificações do notify-send
+# no daemon da própria aninhada. Cada foto é recortada na região da Ilha.
 # Uso: make screenshots   (salva em docs/screenshots/)
 set -u
-UUID=ilha@leonardodamascenodev
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${1:-$HERE/../docs/screenshots}
-RES=${RESOLUTION:-1280x800}
-EXPAND_AT=6000 # ms após o enable
+case $OUT in /*) ;; *) OUT=$PWD/$OUT ;; esac
+mkdir -p "$OUT"
+source "$HERE/nested-lib.sh"
 
-if [ -z "${ILHA_IN_DBUS:-}" ]; then
-    mkdir -p "$OUT"
-    CACHE=$(mktemp -d)
-    XDG_CACHE_HOME=$CACHE ILHA_IN_DBUS=1 dbus-run-session -- "$0" "$OUT"
-    rm -rf "$CACHE"
-    exit
-fi
+PROJ=/home/demo/code # fictício: na Ilha só aparece o nome da pasta
+W=560 X=$(((1280 - 560) / 2))
 
-shot() { python3 -I "$HERE/screenshot.py" "$OUT/$1.png" >/dev/null && echo "  📸 $1.png"; }
+# shot NOME ALTURA: foto da tela inteira → recorte do topo central.
+shot() {
+    python3 -I "$HERE/screenshot.py" "$T/full.png" >/dev/null &&
+        ffmpeg -loglevel error -y -i "$T/full.png" -vf "crop=$W:$2:$X:0" "$OUT/$1.png" &&
+        echo "  📸 $1.png"
+}
+expand() { helper Expand >/dev/null; sleep 1.2; }
+collapse() { helper Collapse >/dev/null; sleep 1.0; }
+claude() { "$HERE/fake-claude.sh" "$@" >/dev/null; }
 
-MUTTER_DEBUG_DUMMY_MODE_SPECS=$RES ILHA_DEBUG_EXPAND=$EXPAND_AT \
-    gnome-shell --nested --wayland >/dev/null 2>&1 &
-SHELL_PID=$!
-for _ in $(seq 120); do gnome-extensions info $UUID 2>/dev/null | grep -q ACTIVE && break; sleep 0.5; done
-sleep 2
+sleep 1
+shot collapsed 64
 
-# Religa para o relógio do ILHA_DEBUG_EXPAND começar agora.
-gnome-extensions disable $UUID; sleep 0.5; gnome-extensions enable $UUID
-sleep 1;   shot collapsed
 python3 -I "$HERE/fake-player.py" >/dev/null &
-PLAYER_PID=$!
-sleep 3;   shot compact
-sleep 3;   shot expanded
-kill $PLAYER_PID
+PLAYER=$!
+sleep 2.5
+shot compact 64
+expand
+shot expanded 200
+collapse
+kill $PLAYER; sleep 1
 
 # Claude Code: duas sessões, limites do plano e um pedido de permissão.
-API=$HOME/projetos/api WEB=$HOME/projetos/web
-SESS=$XDG_CACHE_HOME/ilha/claude
-mkdir -p "$SESS"
 now=$(date +%s)
 printf '{"five_hour":{"used":37,"resets_at":%d},"seven_day":{"used":82,"resets_at":%d}}\n' \
-    $((now + 7200)) $((now + 300000)) >"$SESS/limits.json"
-"$HERE/fake-claude.sh" UserPromptSubmit web "$WEB" --prompt "migra os testes do jest pro vitest"
-"$HERE/fake-claude.sh" PreToolUse web "$WEB" --tool Edit --input '{"file_path":"/x/src/app.test.ts"}'
-"$HERE/fake-claude.sh" UserPromptSubmit api "$API" --prompt "roda os testes e corrige o que quebrar"
-"$HERE/fake-claude.sh" PermissionRequest api "$API" --tool Bash \
+    $((now + 7200)) $((now + 300000)) >"$XDG_CACHE_HOME/ilha/claude/limits.json"
+claude UserPromptSubmit web "$PROJ/web-app" --prompt "migra os testes do jest pro vitest"
+claude PreToolUse web "$PROJ/web-app" --tool Edit --input '{"file_path":"/x/src/app.test.ts"}'
+sleep 1.5
+shot compact-claude 64
+claude UserPromptSubmit api "$PROJ/api" --prompt "roda os testes e corrige o que quebrar"
+"$HERE/fake-claude.sh" PermissionRequest api "$PROJ/api" --tool Bash \
     --input '{"command":"npm test -- --watch=false --coverage"}' \
     --suggest '[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test:*"}],"behavior":"allow","destination":"localSettings"}]' \
     >/dev/null &
-REQ_PID=$!
-sleep 3;   shot claude
-kill $REQ_PID
-"$HERE/fake-claude.sh" SessionEnd api
-"$HERE/fake-claude.sh" SessionEnd web
+REQ=$!
+sleep 2
+expand; sleep 0.8 # deixa a trava anti-clique terminar (botões acesos)
+shot claude 400
+collapse
+kill $REQ
+claude SessionEnd api "$PROJ/api"
+claude SessionEnd web "$PROJ/web-app"
+sleep 1
 
 # Notificações (pelo daemon da própria shell aninhada).
 notify-send -a Calendário -i x-office-calendar "Reunião de design em 10 min" "Sala 3 · com a equipe de produto"
 notify-send -a Mensagens -i mail-message-new "Ana" "Bora almoçar? Tem aquele lugar novo aqui perto 🍜"
 notify-send -a Mensagens -i mail-message-new -A reply=Responder -A read="Marcar como lida" \
-    "Bia" "O PR da Ilha passou no CI 🎉" >/dev/null &
-NOTIFY_PID=$!
-sleep 2;   shot notifications
+    "Bia" "O deploy de sexta ficou pronto 🎉" >/dev/null &
+NOTIFY=$!
+sleep 1.5
+shot compact-notification 64
+expand
+shot notifications 330
+kill $NOTIFY
 
-kill $NOTIFY_PID $SHELL_PID; wait 2>/dev/null
 echo "capturas em $OUT"
+finish

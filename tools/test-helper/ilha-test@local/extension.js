@@ -12,6 +12,9 @@
 //   State() → s       → JSON com o que o cartão mostra e quantos pedidos há
 //   Notif() → s       → JSON: lista de notificações da Ilha, aviso da pílula,
 //                       banner do GNOME na tela, override instalado, bateria
+//   Layout() → s      → JSON com a árvore da Ilha expandida (visível, opacidade, caixa)
+//   Islands() → i     → quantas Ilhas há no stage (vazamento na remontagem)
+//   Clock() → s       → onde está o relógio: center | right | other
 //   NotifClick(s what, i, j) → clica na linha i ('row'), na ação j ('action')
 //                       ou no × ('close'); false se não estava visível
 
@@ -28,6 +31,9 @@ const XML = `<node><interface name="local.IlhaTest">
   <method name="Click"><arg type="s" direction="in"/><arg type="b" direction="out"/></method>
   <method name="State"><arg type="s" direction="out"/></method>
   <method name="Notif"><arg type="s" direction="out"/></method>
+  <method name="Islands"><arg type="i" direction="out"/></method>
+  <method name="Layout"><arg type="s" direction="out"/></method>
+  <method name="Clock"><arg type="s" direction="out"/></method>
   <method name="NotifClick">
     <arg type="s" direction="in"/><arg type="i" direction="in"/><arg type="i" direction="in"/>
     <arg type="b" direction="out"/>
@@ -70,6 +76,28 @@ export default class IlhaTest extends Extension {
                     return false;
                 target.emit('clicked', 1);
                 return true;
+            },
+            Layout: () => {
+                const dump = (a, depth) => {
+                    const box = a.get_allocation_box();
+                    const node = {
+                        cls: a.style_class ?? a.constructor.name, vis: a.visible, map: a.mapped,
+                        op: a.opacity, y: Math.round(box.y1), h: Math.round(box.y2 - box.y1),
+                    };
+                    if (depth > 0 && a.get_n_children())
+                        node.kids = a.get_children().map(c => dump(c, depth - 1));
+                    return node;
+                };
+                const island = ilha()?._island;
+                return JSON.stringify(island ? {h: island.height, content: dump(island._content, 3)} : null);
+            },
+            Islands: () => Main.layoutManager.uiGroup.get_children()
+                .filter(a => a.name === 'ilha').length,
+            Clock: () => {
+                const parent = Main.panel.statusArea.dateMenu?.container.get_parent();
+                return parent === Main.panel._centerBox ? 'center'
+                    : parent === Main.panel._rightBox ? 'right'
+                        : `other:${parent?.name ?? parent?.style_class ?? parent?.constructor.name}`;
             },
             Expand: () => ilha()._island._setState('expanded'),
             Collapse: () => ilha()._island._setState(ilha()._island._baseState()),

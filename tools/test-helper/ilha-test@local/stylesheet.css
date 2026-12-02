@@ -1,0 +1,9 @@
+/* Só na aninhada isolada dos testes/capturas: painel escuro e neutro, como
+   num GNOME padrão, independente do tema da distro. */
+#panel {
+    background-color: #1e1e22;
+}
+
+#panel .panel-button {
+    color: #ffffff;
+}

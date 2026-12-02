@@ -28,41 +28,47 @@ class IlhaCompactView extends St.Widget {
         this._claude = claude;
         this._notifications = notifications;
 
-        this._media = new MediaCompact(mpris);
-        this._claudeView = new ClaudeCompact();
-        this._toast = new NotificationCompact();
-        this.add_child(this._media);
-        this.add_child(this._claudeView);
-        this.add_child(this._toast);
+        // Serviços de seções desligadas chegam como null: a parte deles nem é criada.
+        this._media = mpris ? new MediaCompact(mpris) : null;
+        this._claudeView = claude ? new ClaudeCompact() : null;
+        this._toast = notifications ? new NotificationCompact() : null;
+        [this._media, this._claudeView, this._toast]
+            .forEach(v => v && this.add_child(v));
 
-        mpris.connectObject('changed', () => this._sync(), this);
-        claude.connectObject('changed', () => this._sync(), this);
-        notifications.connectObject('toast-changed', () => this._sync(), this);
+        mpris?.connectObject('changed', () => this._sync(), this);
+        claude?.connectObject('changed', () => this._sync(), this);
+        notifications?.connectObject('toast-changed', () => this._sync(), this);
         this._sync();
     }
 
     get hasActivity() {
-        return !!this._mpris.player?.isPlaying || this._claude.summary !== null ||
-            this._notifications.toast !== null;
+        return !!this._mpris?.player?.isPlaying || !!this._claude?.summary ||
+            !!this._notifications?.toast;
     }
 
     _sync() {
-        const playing = !!this._mpris.player?.isPlaying;
-        const summary = this._claude.summary;
-        const toast = this._notifications.toast;
+        const playing = !!this._mpris?.player?.isPlaying;
+        const summary = this._claude?.summary ?? null;
+        const toast = this._notifications?.toast ?? null;
         const claudeUrgent = summary?.state === ClaudeState.ATTENTION;
         const showToast = !!toast && !claudeUrgent;
         const showClaude = summary !== null && !showToast && (claudeUrgent || !playing);
 
-        this._toast.visible = showToast;
-        if (showToast)
-            this._toast.update(toast);
+        if (this._toast) {
+            this._toast.visible = showToast;
+            if (showToast)
+                this._toast.update(toast);
+        }
 
-        this._claudeView.visible = showClaude;
-        if (showClaude)
-            this._claudeView.update(summary);
+        if (this._claudeView) {
+            this._claudeView.visible = showClaude;
+            if (showClaude)
+                this._claudeView.update(summary);
+        }
 
-        this._media.visible = playing && !showClaude && !showToast;
-        this._media.setClaudeState(summary?.state ?? null);
+        if (this._media) {
+            this._media.visible = playing && !showClaude && !showToast;
+            this._media.setClaudeState(summary?.state ?? null);
+        }
     }
 });

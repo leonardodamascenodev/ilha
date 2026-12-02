@@ -37,7 +37,7 @@ class IlhaClockWidget extends St.BoxLayout {
         this._battery.add_child(this._batteryIcon);
         this._battery.add_child(this._batteryLabel);
         this.add_child(this._battery);
-        battery.connectObject('changed', () => this._updateBattery(), this);
+        battery?.connectObject('changed', () => this._updateBattery(), this);
         this._updateBattery();
 
         this._dateFormat = new Intl.DateTimeFormat(undefined, {
@@ -73,7 +73,7 @@ class IlhaClockWidget extends St.BoxLayout {
     }
 
     _updateBattery() {
-        const info = this._batteryWatcher.info;
+        const info = this._batteryWatcher?.info ?? null;
         this._battery.visible = !!info;
         if (!info)
             return;

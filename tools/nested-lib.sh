@@ -30,6 +30,16 @@ T=$ILHA_TMP
 LOG=$T/shell.log
 PASS=0 FAIL=0
 
+# GNOME "limpo": sem as extensões que a distro liga por padrão (ex.: a
+# zorin-taskbar tira o relógio do centro). Só a Ilha e o ajudante.
+gsettings set org.gnome.shell enabled-extensions "[]"
+# Fundo neutro (degradê) para as capturas: nada de papel de parede da distro.
+for k in "picture-options 'none'" "color-shading-type 'vertical'" \
+         "primary-color '#4a5578'" "secondary-color '#16181f'"; do
+    eval gsettings set org.gnome.desktop.background "$k"
+done
+gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
+
 MUTTER_DEBUG_DUMMY_MODE_SPECS=1280x800 gnome-shell --nested --wayland >"$LOG" 2>&1 &
 SHELL_PID=$!
 for _ in $(seq 120); do gnome-extensions info $UUID >/dev/null 2>&1 && break; sleep 0.5; done
